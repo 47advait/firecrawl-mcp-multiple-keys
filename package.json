@@ -1,0 +1,65 @@
+{
+  "name": "firecrawl-mcp-server",
+  "version": "3.22.3",
+  "description": "Firecrawl MCP server for search, scrape, crawl, extraction, monitoring, and research with multi-key round-robin support.",
+  "type": "module",
+  "mcpName": "io.github.AdvaitR7/firecrawl-mcp-multiple-keys",
+  "bin": {
+    "firecrawl-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsup && node -e \"require('fs').chmodSync('dist/index.js', '755')\"",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "start": "node dist/index.js",
+    "start:cloud": "CLOUD_SERVICE=true node dist/index.js",
+    "lint": "eslint src/**/*.ts",
+    "lint:fix": "eslint src/**/*.ts --fix",
+    "format": "prettier --write .",
+    "prepare": "npm run build",
+    "publish-prod": "npm run build && npm publish",
+    "publish-beta": "npm run build && npm publish --tag beta"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@mendable/firecrawl-js": "4.25.2",
+    "dotenv": "^17.2.2",
+    "fastmcp": "4.3.2",
+    "zod": "^4.1.5"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "firecrawl",
+    "opencode",
+    "round-robin",
+    "web-search",
+    "web-data",
+    "web-interaction"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AdvaitR7/firecrawl-mcp-multiple-keys.git"
+  },
+  "author": "Advait",
+  "bugs": {
+    "url": "https://github.com/AdvaitR7/firecrawl-mcp-multiple-keys/issues"
+  },
+  "homepage": "https://github.com/AdvaitR7/firecrawl-mcp-multiple-keys#readme",
+  "devDependencies": {
+    "@types/node": "^24.3.1",
+    "@typescript-eslint/eslint-plugin": "8.48.1",
+    "@typescript-eslint/parser": "8.48.1",
+    "eslint": "8.57.1",
+    "eslint-config-prettier": "10.1.8",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.2"
+  }
+}

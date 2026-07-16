@@ -1,0 +1,37 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.AdvaitR7/firecrawl-mcp-multiple-keys",
+  "title": "Firecrawl MCP Server With Multi-Key Rotation",
+  "description": "MCP server for Firecrawl search, scrape, crawl, extraction, monitoring, and research with multi-key round-robin support.",
+  "version": "3.22.3",
+  "repository": {
+    "url": "https://github.com/AdvaitR7/firecrawl-mcp-multiple-keys.git",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "firecrawl-mcp-server",
+      "version": "3.22.3",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "description": "Your API key for Firecrawl",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": true,
+          "name": "FIRECRAWL_API_KEY"
+        },
+        {
+          "description": "Optional comma- or whitespace-separated Firecrawl API keys used in process-local round-robin order",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": true,
+          "name": "FIRECRAWL_API_KEYS"
+        }
+      ]
+    }
+  ]
+}
