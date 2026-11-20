@@ -1,6 +1,6 @@
 {
   "name": "firecrawl-mcp-server",
-  "version": "3.22.3",
+  "version": "3.41.0",
   "description": "Firecrawl MCP server for search, scrape, crawl, extraction, monitoring, and research with multi-key round-robin support.",
   "type": "module",
   "mcpName": "io.github.AdvaitR7/firecrawl-mcp-multiple-keys",
@@ -27,10 +27,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@mendable/firecrawl-js": "4.25.2",
-    "dotenv": "^17.2.2",
-    "fastmcp": "4.3.2",
-    "zod": "^4.1.5"
+    "firecrawl-mcp": "3.41.0"
   },
   "engines": {
     "node": ">=22.0.0"

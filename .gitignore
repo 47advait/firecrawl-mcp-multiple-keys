@@ -22,3 +22,4 @@ claude_desktop_config.json
 .vscode/
 *.swp
 *.swo
+.claude/

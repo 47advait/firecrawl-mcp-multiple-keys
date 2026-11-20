@@ -1,3 +1,5 @@
 allowBuilds:
   esbuild: true
   tldjs: true
+patchedDependencies:
+  firecrawl-mcp@3.41.0: patches/firecrawl-mcp@3.41.0.patch

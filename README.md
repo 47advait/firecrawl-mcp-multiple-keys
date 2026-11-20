@@ -27,27 +27,20 @@ This fork is useful when you want one local Firecrawl MCP server that rotates ac
 ```bash
 git clone https://github.com/AdvaitR7/firecrawl-mcp-multiple-keys.git
 cd firecrawl-mcp-multiple-keys
-pnpm install
-pnpm run build
+pnpm install --frozen-lockfile
 ```
 
-The build creates `dist/index.js`. MCP clients should run that file with Node.
+The install builds `dist/index.js`. Use pnpm: the lockfile applies a small patch to the pinned upstream runtime that disables automatic SDK replays of job submissions and passes through cancellation.
 
 ## Configure API Keys
 
-For multiple keys, set `FIRECRAWL_API_KEYS` as a comma-separated or whitespace-separated list:
+Set `FIRECRAWL_API_KEYS` to one or more keys separated by commas or whitespace. Duplicate keys are removed. Alternatively, use `FIRECRAWL_API_KEY` for a single key.
 
-```bash
-FIRECRAWL_API_KEYS=firecrawl_key_1,firecrawl_key_2
-```
+For local requests, credential precedence is: explicit HTTP request credential → `FIRECRAWL_OAUTH_TOKEN` → nonempty `FIRECRAWL_API_KEYS` pool → `FIRECRAWL_API_KEY`. Existing process environment values take precedence over values loaded from `.env`.
 
-For a single key, set `FIRECRAWL_API_KEY`:
+Supply keys through the client's per-server environment or secret reference, or export `FIRECRAWL_API_KEYS` in the environment that starts the client. An export in `~/.bashrc` only helps when that shell is actually used to launch the client and its environment reaches the server. Restart the launching client after changes. GUI apps, services, and cloud sessions can have different environments and filesystems; configure and verify them separately. A local clone and shell export do not configure a cloud session.
 
-```bash
-FIRECRAWL_API_KEY=firecrawl_key_1
-```
-
-`FIRECRAWL_API_KEYS` takes precedence over `FIRECRAWL_API_KEY` unless `FIRECRAWL_OAUTH_TOKEN` is set.
+The server loads `.env` from the server checkout, not the launching project. For a private file elsewhere, set `FIRECRAWL_ENV_FILE` to its absolute path. Do not put keys in command arguments, shared configuration, or commits.
 
 ## Key Rotation Behavior
 
@@ -60,58 +53,97 @@ request 3 -> key 1
 request 4 -> key 2
 ```
 
-For retryable failures such as `429`, `5xx`, timeout, or network errors, supported read-style operations can try remaining keys in the current cycle. Mutating operations are more conservative to avoid duplicate jobs.
+Independent calls rotate across keys. Retries stay on the selected key: a rate-limited search or an eligible read can make at most three attempts, with a five-second retry budget measured from tool start. The server respects `Retry-After` and cancels retry waits when the MCP client cancels the request. It does not replay an ambiguous job submission.
+
+Known crawl jobs, agent jobs and threads, browser sessions, monitors, and feedback IDs stay with their creating key. This mapping is bounded and process-local. For an unknown ID after restart or eviction, use the original key in single-key mode (or as an explicit HTTP credential).
 
 Header credentials and `FIRECRAWL_OAUTH_TOKEN` bypass the environment key pool.
 
-## OpenCode Setup
+## Client Setup
 
-Build the project first:
+Build this checkout first, then use absolute paths to Node and this fork's `dist/index.js` below. Replace the example paths with paths on the machine running the client. These client recipes have not been smoke-tested with specific versions.
+
+### Claude Code
+
+After cloning, preview and run the installer. It builds the checkout and registers a user-scoped server without modifying your shell startup files or handling API keys:
 
 ```bash
-pnpm install
-pnpm run build
+node scripts/install-mcp.mjs --client claude --dry-run
+node scripts/install-mcp.mjs --client claude
 ```
 
-Add a local MCP entry to your OpenCode config. Use an absolute path to `dist/index.js`.
+Alternatively, build and register manually using [Claude Code's MCP CLI](https://code.claude.com/docs/en/mcp):
 
-Multi-key configuration:
+```bash
+claude mcp add --transport stdio --scope user firecrawl-multi -- \
+  /absolute/path/to/node /absolute/path/to/firecrawl-mcp-multiple-keys/dist/index.js
+claude mcp list
+```
+
+Supply credentials in the launching environment as described above. User scope is available across projects. For a private entry limited to one project, run the installer by its absolute path **from that project's directory** with `--scope local`. Restart Claude Code and check `/mcp` for connection and tool discovery. A configured entry alone does not prove a tool call works.
+
+### OpenCode
+
+Choose the format for your installed version. In [OpenCode V2](https://opencode.ai/docs/mcp-servers/#local), add the following to `opencode.json` and ensure the variable is available to the OpenCode process:
 
 ```json
 {
   "mcp": {
-    "firecrawl": {
-      "type": "local",
-      "command": ["node", "/absolute/path/to/firecrawl-mcp-multiple-keys/dist/index.js"],
-      "enabled": true,
-      "timeout": 30000,
-      "environment": {
-        "FIRECRAWL_API_KEYS": "firecrawl_key_1,firecrawl_key_2"
+    "servers": {
+      "firecrawl": {
+        "type": "local",
+        "command": ["/absolute/path/to/node", "/absolute/path/to/firecrawl-mcp-multiple-keys/dist/index.js"],
+        "environment": {
+          "FIRECRAWL_API_KEYS": "{env:FIRECRAWL_API_KEYS}"
+        }
       }
     }
   }
 }
 ```
 
-Single-key configuration:
+Older OpenCode installations use the legacy `mcp.<name>` shape instead of `mcp.servers`; retain this format only for versions that support it:
 
 ```json
 {
   "mcp": {
     "firecrawl": {
       "type": "local",
-      "command": ["node", "/absolute/path/to/firecrawl-mcp-multiple-keys/dist/index.js"],
-      "enabled": true,
-      "timeout": 30000,
-      "environment": {
-        "FIRECRAWL_API_KEY": "firecrawl_key_1"
-      }
+      "command": ["/absolute/path/to/node", "/absolute/path/to/firecrawl-mcp-multiple-keys/dist/index.js"],
+      "enabled": true
     }
   }
 }
 ```
 
-Restart OpenCode after changing MCP configuration.
+For the legacy example, export the keys to the process that launches OpenCode, or use that version's documented per-server environment configuration. Restart OpenCode and check `opencode mcp list`; verify tool discovery and a harmless call in your actual session.
+
+### Hermes Agent
+
+In the Hermes `config.yaml`, add the following under `mcp_servers`, merging with existing entries. Put the key list in the active profile's secret scope (for the default profile, `~/.hermes/.env`) and use the explicit mapping rather than assuming shell inheritance. See the [Hermes MCP reference](https://hermes-agent.nousresearch.com/docs/reference/mcp-config-reference).
+
+```yaml
+mcp_servers:
+  firecrawl:
+    command: /absolute/path/to/node
+    args: ["/absolute/path/to/firecrawl-mcp-multiple-keys/dist/index.js"]
+    env:
+      FIRECRAWL_API_KEYS: "${FIRECRAWL_API_KEYS}"
+```
+
+Reload with `/reload-mcp` or restart Hermes, then verify tool discovery and a harmless call in the target session.
+
+### OpenClaw
+
+For versions supporting the [native outbound MCP registry](https://docs.openclaw.ai/cli/mcp/registry), make the keys available securely to the process that launches the server, then register this checkout:
+
+```bash
+openclaw mcp add firecrawl --command /absolute/path/to/node \
+  --arg /absolute/path/to/firecrawl-mcp-multiple-keys/dist/index.js
+openclaw mcp probe firecrawl
+```
+
+The documented probe requires the Gateway to be stopped; with the Gateway running, `add` requires `--no-probe`, and a later probe still requires stopping it. Ensure both the probe and target runtime receive the keys through their own supported environment or secret configuration. Restart the relevant launching process after changes. The native registry is separate from mcporter; a saved entry or successful probe does not guarantee that a particular runtime adapter exposes its tools. Verify discovery and a harmless call in the actual runtime.
 
 ## Environment Variables
 
@@ -132,13 +164,13 @@ Restart OpenCode after changing MCP configuration.
 By default, the server starts on stdio:
 
 ```bash
-FIRECRAWL_API_KEYS=firecrawl_key_1,firecrawl_key_2 node dist/index.js
+node dist/index.js
 ```
 
 For local Streamable HTTP transport:
 
 ```bash
-HTTP_STREAMABLE_SERVER=true FIRECRAWL_API_KEY=firecrawl_key_1 node dist/index.js
+HTTP_STREAMABLE_SERVER=true node dist/index.js
 ```
 
 Direct terminal execution of the stdio server will wait for MCP protocol input. For normal usage, run it through OpenCode or another MCP client.
@@ -156,12 +188,14 @@ Direct terminal execution of the stdio server will wait for MCP protocol input. 
 | `firecrawl_feedback` | Send generic endpoint feedback for scrape, parse, map, or search jobs |
 | `firecrawl_crawl` | Crawl multiple pages from a site or section |
 | `firecrawl_check_crawl_status` | Check an existing crawl job status |
-| `firecrawl_extract` | Extract structured data from one or more URLs |
+| `firecrawl_extract` | Deprecated upstream; use `firecrawl_scrape` or `firecrawl_agent` |
 | `firecrawl_agent` | Start an autonomous web research agent job |
 | `firecrawl_agent_status` | Poll an agent job until completion |
 | `firecrawl_interact` | Interact with a web page in a browser session |
 | `firecrawl_interact_stop` | Stop an interaction session |
 | `firecrawl_parse` | Parse uploaded or local documents, including PDFs |
+
+The pinned 3.41.0 runtime also offers new tools such as `jobs_search` and Alexandria library discovery. Availability depends on the Firecrawl API and account. Search results now include `source` and `position`.
 
 ### Monitor Tools
 
@@ -221,7 +255,7 @@ pnpm run format
 Run the compiled stdio server:
 
 ```bash
-FIRECRAWL_API_KEYS=firecrawl_key_1,firecrawl_key_2 pnpm start
+pnpm start
 ```
 
 ## Security

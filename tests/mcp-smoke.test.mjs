@@ -125,7 +125,7 @@ async function startFakeFirecrawlApi() {
   };
 }
 
-async function startKeyPoolFirecrawlApi({ failFirstKey = false } = {}) {
+async function startKeyPoolFirecrawlApi({ failFirstKey = false, retryAfter, failCrawl = false } = {}) {
   const requests = [];
   const failures = new Set();
   const server = createServer(async (req, res) => {
@@ -147,11 +147,21 @@ async function startKeyPoolFirecrawlApi({ failFirstKey = false } = {}) {
       !failures.has(authorization)
     ) {
       failures.add(authorization);
-      res.writeHead(429, { 'content-type': 'application/json' });
+      res.writeHead(429, { 'content-type': 'application/json', ...(retryAfter !== undefined && { 'retry-after': retryAfter }) });
       res.end(JSON.stringify({ error: 'Rate limit exceeded' }));
       return;
     }
 
+    if (req.url === '/v2/crawl' && req.method === 'POST') {
+      res.writeHead(failCrawl ? 502 : 200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(failCrawl ? { error: 'Bad gateway' } : { success: true, id: 'crawl-test-id' }));
+      return;
+    }
+    if (req.url === '/v2/crawl/crawl-test-id') {
+      res.writeHead(authorization === 'Bearer fc-key-a' ? 200 : 404, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ success: true, status: 'completed', data: [] }));
+      return;
+    }
     if (req.method === 'POST' && req.url === '/v2/search') {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(
@@ -434,6 +444,8 @@ test('HTTP cloud transport calls Firecrawl API with authenticated session', asyn
       web: [
         {
           title: 'Example Domain',
+          position: 1,
+          source: 'web',
           url: 'https://example.com/',
         },
       ],
@@ -446,11 +458,9 @@ test('HTTP cloud transport calls Firecrawl API with authenticated session', asyn
   assert.equal(fakeApi.requests[0].method, 'POST');
   assert.equal(fakeApi.requests[0].url, '/v2/search');
   assert.equal(fakeApi.requests[0].headers.authorization, 'Bearer fc-http-test');
-  assert.deepEqual(fakeApi.requests[0].body, {
-    limit: 1,
-    origin: 'mcp-fastmcp',
-    query: 'example domain',
-  });
+  assert.equal(fakeApi.requests[0].body.limit, 1);
+  assert.equal(fakeApi.requests[0].body.query, 'example domain');
+  assert.match(fakeApi.requests[0].body.origin, /^mcp-/);
   assert.equal(stderr.includes('TypeError'), false, stderr);
 });
 
@@ -577,11 +587,9 @@ test('stdio transport calls Firecrawl API through a tool end to end', async (t) 
   assert.equal(fakeApi.requests[0].method, 'POST');
   assert.equal(fakeApi.requests[0].url, '/v2/search');
   assert.equal(fakeApi.requests[0].headers.authorization, 'Bearer fc-test');
-  assert.deepEqual(fakeApi.requests[0].body, {
-    limit: 1,
-    origin: 'mcp-fastmcp',
-    query: 'example domain',
-  });
+  assert.equal(fakeApi.requests[0].body.limit, 1);
+  assert.equal(fakeApi.requests[0].body.query, 'example domain');
+  assert.match(fakeApi.requests[0].body.origin, /^mcp-/);
 
   assert.notEqual(result.isError, true);
   assert.equal(result.content.length, 1);
@@ -593,6 +601,8 @@ test('stdio transport calls Firecrawl API through a tool end to end', async (t) 
       web: [
         {
           title: 'Example Domain',
+          position: 1,
+          source: 'web',
           url: 'https://example.com/',
         },
       ],
@@ -635,7 +645,33 @@ test('stdio transport rotates FIRECRAWL_API_KEYS in round-robin order', async (t
   );
 });
 
-test('stdio transport retries transient failures with the next pooled key', async (t) => {
+test('stdio transport rotates more than three distinct keys', async (t) => {
+  const fakeApi = await startKeyPoolFirecrawlApi();
+  t.after(() => fakeApi.close());
+  const child = spawnServer({
+    FIRECRAWL_API_KEYS: 'fc-key-a,fc-key-b fc-key-c,fc-key-d,fc-key-e,fc-key-a',
+    FIRECRAWL_API_URL: fakeApi.url,
+  });
+  t.after(() => stopChild(child));
+  const client = new StdioMcpClient(child);
+  await client.request('initialize', {
+    capabilities: {},
+    clientInfo: { name: 'firecrawl-many-keys', version: '0.0.0' },
+    protocolVersion: '2025-06-18',
+  });
+  client.notify('notifications/initialized');
+  for (let i = 0; i < 6; i += 1) {
+    const result = await client.request('tools/call', {
+      arguments: { limit: 1, query: `example ${i}` },
+      name: 'firecrawl_search',
+    });
+    assert.notEqual(result.isError, true);
+  }
+  assert.deepEqual(fakeApi.requests.map((request) => request.headers.authorization),
+    ['Bearer fc-key-a', 'Bearer fc-key-b', 'Bearer fc-key-c', 'Bearer fc-key-d', 'Bearer fc-key-e', 'Bearer fc-key-a']);
+});
+
+test('stdio transport retries a rate-limited search on the same key', async (t) => {
   const fakeApi = await startKeyPoolFirecrawlApi({ failFirstKey: true });
   t.after(() => fakeApi.close());
 
@@ -661,8 +697,69 @@ test('stdio transport retries transient failures with the next pooled key', asyn
   assert.notEqual(result.isError, true);
   assert.deepEqual(
     fakeApi.requests.map((request) => request.headers.authorization),
-    ['Bearer fc-key-a', 'Bearer fc-key-b']
+    ['Bearer fc-key-a', 'Bearer fc-key-a']
   );
+});
+
+/** Opens an isolated pooled MCP subprocess backed by a test API. */
+async function pooledClient(t, fakeApi) {
+  t.after(() => fakeApi.close());
+  const child = spawnServer({ FIRECRAWL_API_KEYS: 'fc-key-a,fc-key-b', FIRECRAWL_API_URL: fakeApi.url });
+  t.after(() => stopChild(child));
+  const client = new StdioMcpClient(child);
+  await client.request('initialize', {
+    capabilities: {}, clientInfo: { name: 'pool-regression', version: '1.0.0' }, protocolVersion: '2025-06-18',
+  });
+  client.notify('notifications/initialized');
+  return client;
+}
+
+test('HTTP 502 does not replay a crawl submission', async (t) => {
+  const api = await startKeyPoolFirecrawlApi({ failCrawl: true });
+  const client = await pooledClient(t, api);
+  const result = await client.request('tools/call', { name: 'firecrawl_crawl', arguments: { url: 'https://example.com' } });
+  assert.equal(result.isError, true);
+  assert.equal(api.requests.length, 1);
+  assert.equal(api.requests[0].url, '/v2/crawl');
+});
+
+test('crawl polling and later status use the creating credential', async (t) => {
+  const api = await startKeyPoolFirecrawlApi();
+  const client = await pooledClient(t, api);
+  const crawl = await client.request('tools/call', { name: 'firecrawl_crawl', arguments: { url: 'https://example.com' } });
+  assert.notEqual(crawl.isError, true, JSON.stringify(crawl));
+  await client.request('tools/call', { name: 'firecrawl_search', arguments: { query: 'example' } });
+  const status = await client.request('tools/call', { name: 'firecrawl_check_crawl_status', arguments: { id: 'crawl-test-id' } });
+  assert.notEqual(status.isError, true);
+  const unknown = await client.request('tools/call', { name: 'firecrawl_check_crawl_status', arguments: { id: 'unknown' } });
+  assert.equal(unknown.isError, true);
+  assert.deepEqual(api.requests.map(({ url, headers }) => [url, headers.authorization]), [
+    ['/v2/crawl', 'Bearer fc-key-a'], ['/v2/crawl/crawl-test-id', 'Bearer fc-key-a'],
+    ['/v2/search', 'Bearer fc-key-b'], ['/v2/crawl/crawl-test-id', 'Bearer fc-key-a'],
+  ]);
+});
+
+test('MCP cancellation interrupts pooled retry backoff', async (t) => {
+  const api = await startKeyPoolFirecrawlApi({ failFirstKey: true, retryAfter: '1' });
+  const client = await pooledClient(t, api);
+  const request = client.request('tools/call', { name: 'firecrawl_search', arguments: { query: 'example' } });
+  // Cancel request 2 (the first tool call following initialize) after the 429.
+  const settled = request.catch(() => undefined);
+  for (let i = 0; !api.requests.length && i < 100; i++) await delay(10);
+  assert.equal(api.requests.length, 1);
+  client.notify('notifications/cancelled', { requestId: 2, reason: 'test cancellation' });
+  await delay(1150);
+  assert.equal(api.requests.length, 1);
+  // MCP suppresses a response after cancellation. Closing the child settles it.
+  void settled;
+});
+
+test('Retry-After beyond the retry budget stops without switching keys', async (t) => {
+  const api = await startKeyPoolFirecrawlApi({ failFirstKey: true, retryAfter: '60' });
+  const client = await pooledClient(t, api);
+  const result = await client.request('tools/call', { name: 'firecrawl_search', arguments: { query: 'example' } });
+  assert.equal(result.isError, true);
+  assert.equal(api.requests.length, 1);
 });
 
 test('HTTP cloud transport swaps an fco_ OAuth token for its introspected API key (once)', async (t) => {

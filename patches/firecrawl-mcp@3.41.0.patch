@@ -1,0 +1,36 @@
+diff --git a/dist/server.js b/dist/server.js
+index 74e150ab4537544b1880ed8a5494b003c680bcf6..bc4c6fe2625a68f043e02fe9052250d824842f48 100755
+--- a/dist/server.js
++++ b/dist/server.js
+@@ -598,6 +598,7 @@ var McpRuntime = class {
+         try {
+           const value = await tool.execute(args, {
+             ...extra,
++            signal: context.mcpReq.signal,
+             client: envelope?.[CLIENT_INFO_META_KEY] ? {
+               version: envelope[CLIENT_INFO_META_KEY],
+               perRequest: true
+@@ -2979,6 +2980,7 @@ function relayed(error2, context) {
+     status: response.status,
+     message,
+     ...typeof data?.chargeId === "string" ? { chargeId: data.chargeId } : {},
++    ...typeof response.headers?.["retry-after"] === "string" ? { retryAfter: response.headers["retry-after"] } : {},
+     ...data?.retryable === true ? { retryable: true } : {}
+   });
+ }
+@@ -5034,6 +5036,7 @@ function createFirecrawlMcpServer(options = {}) {
+   });
+   function createClient(apiKey) {
+     const clientConfig = {
++      maxRetries: 1,
+       ...config.apiUrl && {
+         apiUrl: config.apiUrl
+       }
+@@ -5089,6 +5092,7 @@ function createFirecrawlMcpServer(options = {}) {
+       return client;
+     }
+     axiosInstance.interceptors.request.use((request) => {
++      if (session?.requestSignal) request.signal = session.requestSignal;
+       const outbound = outboundRequest(session);
+       const headers = {
+         ...outbound?.headers ?? {},
