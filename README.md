@@ -32,6 +32,85 @@ pnpm install --frozen-lockfile
 
 The install builds `dist/index.js`. Use pnpm: the lockfile applies a small patch to the pinned upstream runtime that disables automatic SDK replays of job submissions and passes through cancellation.
 
+## Install with AI Agent
+
+Paste this prompt into an AI coding agent with terminal and file access. It asks the agent to configure your chosen MCP client, which may be different from the agent performing the installation.
+
+```text
+Install Firecrawl MCP Multiple Keys from:
+https://github.com/AdvaitR7/firecrawl-mcp-multiple-keys
+
+First ask which MCP client I want to configure and whether installation should
+be user-wide or project-only. Detect my OS and check the client's installed
+version. Read this repository's README and installer before running anything;
+verify the client's supported MCP configuration rather than guessing.
+
+1. Ask where to keep the server checkout, then clone it there. If a checkout
+   already exists, verify its remote and status; do not overwrite local changes.
+2. Check the Node.js and pnpm requirements in package.json and the README.
+   Ask before installing missing prerequisites. Use pnpm and the frozen lockfile
+   so the required upstream runtime patch is applied; do not substitute the
+   upstream firecrawl-mcp npm command for this fork.
+3. For Claude Code, preview scripts/install-mcp.mjs with --client claude --dry-run,
+   then run it after confirming the target and scope. For local scope, invoke it
+   by absolute path from my target project's directory. For another client, use
+   its verified native registration command or carefully merge only this server's
+   entry into its configuration. Back up any config file before editing it, keep
+   the backup private, preserve unrelated entries, and ask before replacing a
+   conflicting server entry. Use absolute executable and server paths.
+4. Help me supply FIRECRAWL_API_KEYS (any number of comma- or whitespace-separated
+   keys), or FIRECRAWL_API_KEY for one key, through the client's supported secret
+   or environment configuration. Alternatively, use a private env file selected
+   with FIRECRAWL_ENV_FILE. Do not ask me to paste keys into this chat, print them,
+   put them in command arguments, commit them, or write them into shared config.
+   Explain how I can enter them privately and verify presence without showing
+   values. Do not edit shell startup files without permission.
+5. Run the repository tests and verify the client's MCP connection and tool
+   discovery. Ask before making a live Firecrawl call that can consume credits.
+   If this agent cannot access my machine or configure the client, provide the
+   exact manual steps instead of claiming installation succeeded.
+
+Report the installed commit, checkout path, client and scope, checks performed,
+and any reload or restart I must do. Do not commit, push, or publish anything.
+```
+
+## Update with AI Agent
+
+Paste this into an agent with access to your existing checkout and MCP client. Updating a checkout rebuilds the server; it should not require replacing your credentials or unrelated client settings.
+
+```text
+Update my existing Firecrawl MCP Multiple Keys installation from:
+https://github.com/AdvaitR7/firecrawl-mcp-multiple-keys
+
+1. Locate the checkout and identify the MCP client, registration scope, executable
+   path, current commit, branch, and configured update source. Do not display
+   secret values. If there are multiple installations, ask which one to update.
+2. Read the current README, package.json, lockfile, runtime patch, and relevant
+   migration notes. Check git status and the remote URL. Stop and ask if there
+   are local changes, an unexpected remote, or a detached checkout. Never reset,
+   clean, stash, switch branches, or discard changes automatically.
+3. Fetch updates from the verified remote, show the proposed commit or release,
+   and ask me to confirm the target. Do not assume main contains an unmerged
+   upgrade branch. Record the old commit for rollback; update by fast-forward
+   only when appropriate, and stop if histories diverge.
+4. Preserve my API keys, private env files, and existing client settings. Back up
+   config privately before any necessary edit. Do not re-register a working
+   server unless its path or configuration must change, and ask before doing so.
+5. Use pnpm install --frozen-lockfile and the repository's documented build and
+   tests. Ensure the pinned dependency patch applies. Do not bypass a lockfile
+   or patch failure, upgrade dependencies independently, or use the upstream
+   firecrawl-mcp npm command in place of this fork. If validation fails, report
+   the failure and help restore the old commit and build without losing changes.
+6. Ask before restarting a client or interrupting active jobs. Explain that
+   credential affinity is process-local: after restarting the MCP server, an
+   existing job may need the key that originally created it. Verify connection
+   and tool discovery after reload; ask before any credit-consuming live call.
+
+Report the old and new commits, checks performed, configuration changes (without
+secrets), rollback steps, and anything I must do manually. Do not claim success
+for checks you could not run. Do not commit, push, or publish anything.
+```
+
 ## Configure API Keys
 
 Set `FIRECRAWL_API_KEYS` to one or more keys separated by commas or whitespace. Duplicate keys are removed. Alternatively, use `FIRECRAWL_API_KEY` for a single key.
