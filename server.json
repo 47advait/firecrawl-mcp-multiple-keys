@@ -1,11 +1,11 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.AdvaitR7/firecrawl-mcp-multiple-keys",
+  "name": "io.github.47advait/firecrawl-mcp-multiple-keys",
   "title": "Firecrawl MCP Server With Multi-Key Rotation",
   "description": "MCP server for Firecrawl search, scrape, crawl, extraction, monitoring, and research with multi-key round-robin support.",
   "version": "3.41.0",
   "repository": {
-    "url": "https://github.com/AdvaitR7/firecrawl-mcp-multiple-keys.git",
+    "url": "https://github.com/47advait/firecrawl-mcp-multiple-keys.git",
     "source": "github"
   },
   "packages": [

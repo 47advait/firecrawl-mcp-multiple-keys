@@ -25,7 +25,7 @@ This fork is useful when you want one local Firecrawl MCP server that rotates ac
 ## Install
 
 ```bash
-git clone https://github.com/AdvaitR7/firecrawl-mcp-multiple-keys.git
+git clone https://github.com/47advait/firecrawl-mcp-multiple-keys.git
 cd firecrawl-mcp-multiple-keys
 pnpm install --frozen-lockfile
 ```
@@ -38,7 +38,7 @@ Paste this prompt into an AI coding agent with terminal and file access. It asks
 
 ```text
 Install Firecrawl MCP Multiple Keys from:
-https://github.com/AdvaitR7/firecrawl-mcp-multiple-keys
+https://github.com/47advait/firecrawl-mcp-multiple-keys
 
 First ask which MCP client I want to configure and whether installation should
 be user-wide or project-only. Detect my OS and check the client's installed
@@ -80,7 +80,7 @@ Paste this into an agent with access to your existing checkout and MCP client. U
 
 ```text
 Update my existing Firecrawl MCP Multiple Keys installation from:
-https://github.com/AdvaitR7/firecrawl-mcp-multiple-keys
+https://github.com/47advait/firecrawl-mcp-multiple-keys
 
 1. Locate the checkout and identify the MCP client, registration scope, executable
    path, current commit, branch, and configured update source. Do not display

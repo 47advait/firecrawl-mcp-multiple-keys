@@ -3,7 +3,7 @@
   "version": "3.41.0",
   "description": "Firecrawl MCP server for search, scrape, crawl, extraction, monitoring, and research with multi-key round-robin support.",
   "type": "module",
-  "mcpName": "io.github.AdvaitR7/firecrawl-mcp-multiple-keys",
+  "mcpName": "io.github.47advait/firecrawl-mcp-multiple-keys",
   "bin": {
     "firecrawl-mcp": "dist/index.js"
   },
@@ -43,13 +43,13 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/AdvaitR7/firecrawl-mcp-multiple-keys.git"
+    "url": "git+https://github.com/47advait/firecrawl-mcp-multiple-keys.git"
   },
   "author": "Advait",
   "bugs": {
-    "url": "https://github.com/AdvaitR7/firecrawl-mcp-multiple-keys/issues"
+    "url": "https://github.com/47advait/firecrawl-mcp-multiple-keys/issues"
   },
-  "homepage": "https://github.com/AdvaitR7/firecrawl-mcp-multiple-keys#readme",
+  "homepage": "https://github.com/47advait/firecrawl-mcp-multiple-keys#readme",
   "devDependencies": {
     "@types/node": "^24.3.1",
     "@typescript-eslint/eslint-plugin": "8.48.1",
